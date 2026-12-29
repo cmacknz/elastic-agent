@@ -42,3 +42,26 @@ func TestComponentFilesNotInSpec(t *testing.T) {
 	assert.NotContains(t, excluded, "NOTICE.cloudbeat.txt")
 	assert.NotContains(t, excluded, "elastic-agent")
 }
+
+func TestExcludedComponentFilesFn(t *testing.T) {
+	cfg := &Settings{ElasticBeatsDir: "../.."}
+	newBuilder := func(components []packaging.BinarySpec) *dockerBuilder {
+		return &dockerBuilder{PackageSpec: PackageSpec{Components: components, cfg: cfg}}
+	}
+
+	// No components key: everything in the drop path goes into the image.
+	skip, err := newBuilder(nil).excludedComponentFilesFn()
+	require.NoError(t, err)
+	assert.Nil(t, skip)
+
+	// components: [] keeps every component's files out, the agent's stay.
+	skip, err = newBuilder([]packaging.BinarySpec{}).excludedComponentFilesFn()
+	require.NoError(t, err)
+	require.NotNil(t, skip)
+	for _, f := range []string{"cloudbeat", "connectors.spec.yml", "fleet-server", "NOTICE.apm-server.txt", "endpoint-security-resources.zip"} {
+		assert.True(t, skip("data/elastic-agent-abc/components/"+f), f)
+	}
+	for _, f := range []string{"elastic-otel-collector", "elastic-otel-collector.spec.yml", "module"} {
+		assert.False(t, skip("data/elastic-agent-abc/components/"+f), f)
+	}
+}

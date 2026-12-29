@@ -56,8 +56,8 @@ var EdotDistributions = []EdotDistribution{
 	{Name: EdotDistributionDefault, FIPS: true, Packetbeat: true},
 	// beats trims the filebeat and metricbeat inputs of EDR builds with the edr tag.
 	{Name: EdotDistributionEDR, FIPS: true, BeatsTags: []string{"edr"}},
-	// Only for the elastic-agent-service Docker image.
-	{Name: EdotDistributionManagedIntegrations, Platforms: "linux/amd64 linux/arm64"},
+	// Only for the elastic-agent-service and elastic-agent-service-fips Docker images.
+	{Name: EdotDistributionManagedIntegrations, Platforms: "linux/amd64 linux/arm64", FIPS: true},
 }
 
 // EdotDistributionByName returns the distribution called name. An empty name
