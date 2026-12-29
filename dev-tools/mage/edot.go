@@ -49,8 +49,8 @@ const (
 var EdotDistributions = []EdotDistribution{
 	{Name: EdotDistributionDefault, FIPS: true, Packetbeat: true},
 	{Name: EdotDistributionEDR, FIPS: true},
-	// Only for the elastic-agent-service Docker image.
-	{Name: EdotDistributionManagedIntegrations, Platforms: "linux/amd64 linux/arm64"},
+	// Only for the elastic-agent-service and elastic-agent-service-fips Docker images.
+	{Name: EdotDistributionManagedIntegrations, Platforms: "linux/amd64 linux/arm64", FIPS: true},
 }
 
 // EdotDistributionByName returns the distribution called name. An empty name

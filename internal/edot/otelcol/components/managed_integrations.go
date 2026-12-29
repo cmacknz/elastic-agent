@@ -2,12 +2,7 @@
 // or more contributor license agreements. Licensed under the Elastic License 2.0;
 // you may not use this file except in compliance with the Elastic License 2.0.
 
-// The managed integrations distribution is only built for the
-// elastic-agent-service image, which has no FIPS variant. The prometheus
-// receiver it needs is not available in FIPS builds, so the distribution is
-// not defined with requirefips and such a build fails to compile.
-
-//go:build managed_integrations && !requirefips
+//go:build managed_integrations
 
 package components
 
@@ -23,7 +18,6 @@ import (
 
 	// Receivers:
 	awscloudwatchreceiver "github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awscloudwatchreceiver"
-	prometheusreceiver "github.com/open-telemetry/opentelemetry-collector-contrib/receiver/prometheusreceiver"
 	nopreceiver "go.opentelemetry.io/collector/receiver/nopreceiver"
 
 	fbreceiver "github.com/elastic/beats/v7/x-pack/filebeat/fbreceiver"
@@ -82,7 +76,7 @@ func Default(extensionFactories ...extension.Factory) func() (otelcol.Factories,
 			Telemetry: internaltelemetry.NewFactory(),
 		}
 
-		factories.Receivers, err = otelcol.MakeFactoryMap[receiver.Factory](
+		receivers := []receiver.Factory{
 			// Filebeat inputs: cel, httpjson, aws-cloudwatch, entity-analytics.
 			fbreceiver.NewFactoryWithSettings(fbreceiver.Settings{Home: paths.Components(), Data: paths.Data()}),
 			// Metricbeat inputs: aws/metrics, azure/metrics.
@@ -91,12 +85,12 @@ func Default(extensionFactories ...extension.Factory) func() (otelcol.Factories,
 			awscloudwatchreceiver.NewFactory(),
 			// verifier_otel.
 			verifierreceiver.NewFactory(),
-			// prometheus_input_otel, used by the supabase and temporal packages.
-			prometheusreceiver.NewFactory(),
 			// agentless-controller's default pipeline and the agent's placeholder
 			// for components with no enabled streams.
 			nopreceiver.NewFactory(),
-		)
+		}
+		receivers = addManagedIntegrationsNonFipsReceivers(receivers)
+		factories.Receivers, err = otelcol.MakeFactoryMap[receiver.Factory](receivers...)
 		if err != nil {
 			return otelcol.Factories{}, err
 		}

@@ -195,7 +195,8 @@ RUN mkdir /app && \
     chown {{ .user }}:{{ .user }} /app
 {{- end }}
 
-{{- if eq .Variant "service" }}
+{{- /* connectors is not FIPS capable, so elastic-agent-service-fips does not include it. */}}
+{{- if and (eq .Variant "service") (not .FIPS) }}
 RUN apk add --no-cache git make python-3.11 py3.11-pip && \
     unzip {{ $beatHome }}/data/service/connectors-*.zip -d {{ $beatHome }}/data/service/connectors && \
     mv {{ $beatHome }}/data/service/connectors /usr/share/connectors && \
