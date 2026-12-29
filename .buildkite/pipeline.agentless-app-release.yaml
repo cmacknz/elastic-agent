@@ -55,12 +55,61 @@ steps:
     plugins:
       - *google_oidc_plugin
 
+  - label: "Packaging: Service FIPS Container linux/amd64"
+    key: packaging-service-fips-container-amd64
+    env:
+      PACKAGES: "docker"
+      PLATFORMS: "linux/amd64"
+      DOCKER_VARIANTS: "service"
+      FIPS: "true"
+    command: |
+      .buildkite/scripts/steps/integration-package.sh
+    artifact_paths:
+      - "build/distributions/elastic-agent-service-fips-git-*.docker.tar.gz"
+    agents:
+      provider: "gcp"
+      machineType: "c2-standard-16"
+      diskSizeGb: 400
+    plugins:
+      - *google_oidc_plugin
+
+  - label: "Packaging: Service FIPS Container linux/arm64"
+    key: packaging-service-fips-container-arm64
+    env:
+      PACKAGES: "docker"
+      PLATFORMS: "linux/arm64"
+      DOCKER_VARIANTS: "service"
+      FIPS: "true"
+    command: |
+       .buildkite/scripts/steps/integration-package.sh
+    artifact_paths:
+      - "build/distributions/elastic-agent-service-fips-git-*.docker.tar.gz"
+    agents:
+      provider: "aws"
+      instanceType: "t4g.2xlarge"
+      imagePrefix: "core-ubuntu-2204-aarch64"
+      diskSizeGb: 400
+    plugins:
+      - *google_oidc_plugin
+
   # wait for packaging to be done
   - wait: ~
 
   - label: "Publish to internal registry"
     key: "mirror-elastic-agent"
     command: ".buildkite/scripts/steps/ecp-internal-release.sh"
+    agents:
+      provider: "gcp"
+      machineType: "c2-standard-16"
+    plugins:
+      - *google_oidc_plugin
+      - *docker_login_plugin
+
+  - label: "Publish FIPS image to internal registry"
+    key: "mirror-elastic-agent-fips"
+    command: ".buildkite/scripts/steps/ecp-internal-release.sh"
+    env:
+      SERVICE_IMAGE_NAME: "elastic-agent-service-fips"
     agents:
       provider: "gcp"
       machineType: "c2-standard-16"
@@ -75,6 +124,21 @@ steps:
     command: ".buildkite/scripts/steps/validate-agentless-docker-image.sh"
     env:
       SERVICE_VERSION: "${VERSION}"
+    agents:
+      image: "docker.elastic.co/ci-agent-images/observability/oci-image-tools-agent:latest@sha256:901af91ae1315bf72e3af31f1c3192d44a245c158e67a86c27ba82c7f0dfefac"
+    plugins:
+      # disable_logout: the plugin's pre-exit logout re-reads the registry hostname from
+      # Vault. Long jobs outlive their Vault token, so the logout 403s and fails the job
+      # after the command already succeeded. CI agents are single-use, so skip the logout.
+      - elastic/vault-docker-login#v0.8.1:
+          secret_path: 'kv/ci-shared/platform-ingest/elastic_docker_registry'
+          disable_logout: true
+
+  - label: ":docker: Validate FIPS docker image is built for all architectures"
+    command: ".buildkite/scripts/steps/validate-agentless-docker-image.sh"
+    env:
+      SERVICE_VERSION: "${VERSION}"
+      SERVICE_IMAGE_NAME: "elastic-agent-service-fips"
     agents:
       image: "docker.elastic.co/ci-agent-images/observability/oci-image-tools-agent:latest@sha256:901af91ae1315bf72e3af31f1c3192d44a245c158e67a86c27ba82c7f0dfefac"
     plugins:
