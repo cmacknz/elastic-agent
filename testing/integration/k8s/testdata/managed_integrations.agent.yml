@@ -1,0 +1,173 @@
+# Standalone policy with one input of every type that a managed integrations policy can run, for
+# the elastic-agent-service image. The inputs use placeholder credentials and unreachable targets:
+# the test checks that each input starts, not that it collects data.
+outputs:
+  default:
+    type: elasticsearch
+    hosts:
+      - >-
+        ${ES_HOST}
+    api_key: ${API_KEY}
+agent:
+  # agentless-controller turns self-monitoring off for managed integrations.
+  monitoring:
+    enabled: false
+    logs: false
+    metrics: false
+  # Managed integrations run Filebeat and Metricbeat inputs in the collector. That is the default;
+  # it is set here because the test checks the collector can run them.
+  internal.runtime:
+    filebeat:
+      default: otel
+    metricbeat:
+      default: otel
+inputs:
+  # Filebeat inputs, run by the filebeat receiver in the collector.
+  - id: managed-integrations-cel
+    type: cel
+    data_stream.namespace: default
+    streams:
+      - id: managed-integrations-cel-stream
+        data_stream.dataset: managed_integrations_test.cel
+        interval: 1m
+        resource.url: http://127.0.0.1:1
+        program: |
+          {"events": [{"message": "managed integrations cel input"}]}
+  - id: managed-integrations-httpjson
+    type: httpjson
+    data_stream.namespace: default
+    streams:
+      - id: managed-integrations-httpjson-stream
+        data_stream.dataset: managed_integrations_test.httpjson
+        interval: 1m
+        request.url: http://127.0.0.1:1
+        request.method: GET
+  - id: managed-integrations-aws-cloudwatch
+    type: aws-cloudwatch
+    data_stream.namespace: default
+    streams:
+      - id: managed-integrations-aws-cloudwatch-stream
+        data_stream.dataset: managed_integrations_test.aws_cloudwatch
+        log_group_arn: arn:aws:logs:us-east-1:123456789012:log-group:managed-integrations-test:*
+        scan_frequency: 1m
+        start_position: end
+        access_key_id: managed-integrations-test
+        secret_access_key: managed-integrations-test
+  - id: managed-integrations-entity-analytics
+    type: entity-analytics
+    data_stream.namespace: default
+    streams:
+      - id: managed-integrations-entity-analytics-stream
+        data_stream.dataset: managed_integrations_test.entity_analytics
+        provider: okta
+        okta_domain: managed-integrations-test.okta.com
+        okta_token: managed-integrations-test
+        sync_interval: 24h
+        update_interval: 15m
+
+  # Metricbeat inputs, run by the metricbeat receiver in the collector.
+  - id: managed-integrations-aws-metrics
+    type: aws/metrics
+    data_stream.namespace: default
+    streams:
+      - id: managed-integrations-aws-metrics-stream
+        data_stream.dataset: managed_integrations_test.aws_metrics
+        metricsets: [cloudwatch]
+        period: 5m
+        regions: [us-east-1]
+        access_key_id: managed-integrations-test
+        secret_access_key: managed-integrations-test
+        metrics:
+          - namespace: AWS/EC2
+            name: [CPUUtilization]
+  - id: managed-integrations-azure-metrics
+    type: azure/metrics
+    data_stream.namespace: default
+    streams:
+      - id: managed-integrations-azure-metrics-stream
+        data_stream.dataset: managed_integrations_test.azure_metrics
+        metricsets: [monitor]
+        period: 5m
+        client_id: 00000000-0000-0000-0000-000000000000
+        client_secret: managed-integrations-test
+        tenant_id: 00000000-0000-0000-0000-000000000000
+        subscription_id: 00000000-0000-0000-0000-000000000000
+        refresh_list_interval: 600s
+        resources:
+          - resource_query: "resourceType eq 'Microsoft.Compute/virtualMachines'"
+            metrics:
+              - namespace: Microsoft.Compute/virtualMachines
+                name: ["Percentage CPU"]
+
+  # Components the service image runs as their own process.
+  - id: managed-integrations-cloudbeat
+    type: cloudbeat/cis_aws
+    data_stream.namespace: default
+    # Set by Fleet on every package policy input; cloudbeat requires it.
+    package_policy_id: managed-integrations-test
+    revision: 1
+    streams:
+      - id: managed-integrations-cloudbeat-stream
+        data_stream.dataset: cloud_security_posture.findings
+        period: 24h
+        config.v1:
+          type: cspm
+          benchmark: cis_aws
+          aws:
+            account_type: single-account
+            credentials:
+              type: direct_access_keys
+              access_key_id: managed-integrations-test
+              secret_access_key: managed-integrations-test
+  - id: managed-integrations-connectors
+    type: connectors-py
+
+# OTel inputs (otelcol packages: prometheus_input_otel, aws_cloudwatch_input_otel, verifier_otel)
+# reach the agent as collector configuration next to its inputs.
+receivers:
+  prometheus/managed-integrations-test:
+    config:
+      scrape_configs:
+        - job_name: managed-integrations-test
+          scrape_interval: 1m
+          static_configs:
+            - targets: ["127.0.0.1:1"]
+  awscloudwatch/managed-integrations-test:
+    region: us-east-1
+    logs:
+      poll_interval: 1m
+      groups:
+        named:
+          managed-integrations-test: {}
+  verifier/managed-integrations-test:
+    identity_federation_id: managed-integrations-test
+    verification_id: managed-integrations-test
+    policies:
+      - policy_id: managed-integrations-test
+        integrations:
+          - policy_template: cspm
+            package_name: cloud_security_posture
+processors:
+  transform/managed-integrations-test:
+    log_statements:
+      - context: log
+        statements:
+          - set(log.attributes["managed_integrations_test"], true)
+  resourcedetection/managed-integrations-test:
+    detectors: [env]
+  ratelimit/managed-integrations-test:
+    rate: 1000
+    burst: 1000
+exporters:
+  elasticsearch/managed-integrations-test:
+    endpoints: ["${ES_HOST}"]
+service:
+  pipelines:
+    logs/managed-integrations-test:
+      receivers: [awscloudwatch/managed-integrations-test, verifier/managed-integrations-test]
+      processors: [transform/managed-integrations-test, resourcedetection/managed-integrations-test, ratelimit/managed-integrations-test]
+      exporters: [elasticsearch/managed-integrations-test]
+    metrics/managed-integrations-test:
+      receivers: [prometheus/managed-integrations-test]
+      processors: [resourcedetection/managed-integrations-test]
+      exporters: [elasticsearch/managed-integrations-test]
