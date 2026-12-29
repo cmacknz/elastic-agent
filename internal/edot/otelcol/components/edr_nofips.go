@@ -2,7 +2,7 @@
 // or more contributor license agreements. Licensed under the Elastic License 2.0;
 // you may not use this file except in compliance with the Elastic License 2.0.
 
-//go:build !requirefips && edr
+//go:build edr && !requirefips
 
 package components
 
@@ -11,20 +11,14 @@ import (
 
 	osqreceiver "github.com/elastic/beats/v7/x-pack/osquerybeat/osqreceiver"
 
-	"go.opentelemetry.io/collector/exporter"
 	"go.opentelemetry.io/collector/receiver"
 )
 
-// addNonFipsReceivers adds the osquerybeat receiver for the EDR flavor
-// build. Kafka, Prometheus, and packetbeat receivers are intentionally excluded.
-func addNonFipsReceivers(receivers []receiver.Factory) []receiver.Factory {
+// addEDRNonFipsReceivers adds the osquerybeat receiver, which is not available
+// in FIPS builds. Kafka, Prometheus, and packetbeat receivers are intentionally
+// excluded from the EDR distribution.
+func addEDRNonFipsReceivers(receivers []receiver.Factory) []receiver.Factory {
 	return append(receivers,
 		osqreceiver.NewFactoryWithSettings(osqreceiver.Settings{Home: paths.Components(), Data: paths.Data()}),
 	)
-}
-
-// addNonFipsExporters is a no-op for the EDR flavor: the kafka exporter
-// is registered directly in the EDR default component set.
-func addNonFipsExporters(exporters []exporter.Factory) []exporter.Factory {
-	return exporters
 }

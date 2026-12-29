@@ -4,11 +4,6 @@
 
 //go:build !edr
 
-// Package components hosts the default EDOT collector component registry. It
-// is intentionally split out of the otelcol package so that callers (such as
-// the manager unit-test binary) can wire up a smaller component set without
-// dragging the full set of receivers, processors, exporters, and extensions
-// into their build.
 package components
 
 import (
@@ -68,7 +63,9 @@ import (
 	elasticapmintakereceiver "github.com/elastic/opentelemetry-collector-components/receiver/elasticapmintakereceiver" // for collecting APM data from Elastic APM agents
 	prometheusremotewritev1receiver "github.com/elastic/opentelemetry-collector-components/receiver/prometheusremotewritev1receiver"
 
+	abreceiver "github.com/elastic/beats/v7/x-pack/auditbeat/abreceiver"
 	fbreceiver "github.com/elastic/beats/v7/x-pack/filebeat/fbreceiver"
+	hbreceiver "github.com/elastic/beats/v7/x-pack/heartbeat/hbreceiver"
 	mbreceiver "github.com/elastic/beats/v7/x-pack/metricbeat/mbreceiver"
 
 	// Processors:
@@ -153,6 +150,9 @@ import (
 	elasticmonitoringreceiver "github.com/elastic/elastic-agent/internal/edot/receivers/elasticmonitoring"
 )
 
+// Distribution is the name of the collector distribution compiled into this binary.
+const Distribution = DistributionDefault
+
 // Default returns the factory function for the full EDOT collector component
 // set. Pass extra extension factories to register them alongside the defaults.
 func Default(extensionFactories ...extension.Factory) func() (otelcol.Factories, error) {
@@ -185,6 +185,8 @@ func Default(extensionFactories ...extension.Factory) func() (otelcol.Factories,
 			verifierreceiver.NewFactory(),
 			fbreceiver.NewFactoryWithSettings(fbreceiver.Settings{Home: paths.Components(), Data: paths.Data()}),
 			mbreceiver.NewFactoryWithSettings(mbreceiver.Settings{Home: paths.Components(), Data: paths.Data()}),
+			abreceiver.NewFactoryWithSettings(abreceiver.Settings{Home: paths.Components(), Data: paths.Data()}),
+			hbreceiver.NewFactoryWithSettings(hbreceiver.Settings{Home: paths.Components(), Data: paths.Data()}),
 			nopreceiver.NewFactory(),
 			apachereceiver.NewFactory(),
 			azuremonitorreceiver.NewFactory(),
@@ -223,8 +225,6 @@ func Default(extensionFactories ...extension.Factory) func() (otelcol.Factories,
 		// not in fips mode due to restrictions on crypto usage
 		receivers = addNonFipsReceivers(receivers)
 
-		// heartbeat receiver is excluded from the EDR flavor build
-		receivers = addFullBeatReceivers(receivers)
 		factories.Receivers, err = otelcol.MakeFactoryMap(receivers...)
 		if err != nil {
 			return otelcol.Factories{}, err

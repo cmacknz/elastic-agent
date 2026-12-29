@@ -1,0 +1,28 @@
+receivers:
+    - auditbeatreceiver
+    - elasticmonitoringreceiver
+    - filebeatreceiver
+    - metricbeatreceiver
+    - nop
+    - osquerybeatreceiver
+processors:
+    - beat
+    - elasticmonitoringprocessor
+    - transform
+exporters:
+    - elasticsearch
+    - file
+    - kafka
+    - logstash
+connectors:
+    - elasticmonitoringconnector
+    - forward
+extensions:
+    - bearertokenauth
+    - beatsauth
+    - elastic_diagnostics
+    - elastic_meter_lifecycle
+    - headers_setter
+    - healthcheckv2
+    - kafkapartitioner
+    - oauth2client

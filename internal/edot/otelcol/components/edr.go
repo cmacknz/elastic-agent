@@ -20,6 +20,7 @@ import (
 	// Receivers:
 	nopreceiver "go.opentelemetry.io/collector/receiver/nopreceiver"
 
+	abreceiver "github.com/elastic/beats/v7/x-pack/auditbeat/abreceiver"
 	fbreceiver "github.com/elastic/beats/v7/x-pack/filebeat/fbreceiver"
 	mbreceiver "github.com/elastic/beats/v7/x-pack/metricbeat/mbreceiver"
 
@@ -57,6 +58,9 @@ import (
 	elasticmonitoringreceiver "github.com/elastic/elastic-agent/internal/edot/receivers/elasticmonitoring"
 )
 
+// Distribution is the name of the collector distribution compiled into this binary.
+const Distribution = DistributionEDR
+
 // Default returns the factory function for the EDR flavor EDOT collector
 // component set — a minimal registry containing only the components required
 // for the EDR flavor and agent self-monitoring. Pass extra extension
@@ -76,16 +80,15 @@ func Default(extensionFactories ...extension.Factory) func() (otelcol.Factories,
 			elasticmonitoringreceiver.NewFactory(),
 			fbreceiver.NewFactoryWithSettings(fbreceiver.Settings{Home: paths.Components(), Data: paths.Data()}),
 			mbreceiver.NewFactoryWithSettings(mbreceiver.Settings{Home: paths.Components(), Data: paths.Data()}),
+			// Auditd Manager and File Integrity Monitoring. The heartbeat receiver is
+			// intentionally excluded.
+			abreceiver.NewFactoryWithSettings(abreceiver.Settings{Home: paths.Components(), Data: paths.Data()}),
 			nopreceiver.NewFactory(),
 		}
 
 		// osquerybeat receiver is added here; packetbeat, kafka, and prometheus
 		// receivers are excluded from the EDR flavor build
-		receivers = addNonFipsReceivers(receivers)
-
-		// auditbeat receiver is added here; the heartbeat receiver is excluded
-		// from the EDR flavor build
-		receivers = addFullBeatReceivers(receivers)
+		receivers = addEDRNonFipsReceivers(receivers)
 
 		factories.Receivers, err = otelcol.MakeFactoryMap(receivers...)
 		if err != nil {
@@ -110,7 +113,6 @@ func Default(extensionFactories ...extension.Factory) func() (otelcol.Factories,
 			kafkaexporter.NewFactory(),
 			logstashexporter.NewFactory(),
 		}
-		exporters = addNonFipsExporters(exporters)
 		factories.Exporters, err = otelcol.MakeFactoryMap(exporters...)
 		if err != nil {
 			return otelcol.Factories{}, err

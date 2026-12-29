@@ -13,7 +13,7 @@ import (
 )
 
 func Validate(ctx context.Context, configPaths []string, componentsFn func() (otelcol.Factories, error)) error {
-	settings := NewSettings(release.Version(), configPaths, WithComponents(componentsFn))
+	settings := NewSettings(release.Version(), configPaths, WithComponents(componentsFn), forValidation())
 	col, err := otelcol.NewCollector(*settings)
 	if err != nil {
 		return err

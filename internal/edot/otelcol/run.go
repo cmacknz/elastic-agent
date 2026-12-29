@@ -10,15 +10,8 @@ import (
 
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/confmap"
-	"go.opentelemetry.io/collector/confmap/provider/envprovider"
-	"go.opentelemetry.io/collector/confmap/provider/fileprovider"
-	"go.opentelemetry.io/collector/confmap/provider/httpprovider"
-	"go.opentelemetry.io/collector/confmap/provider/httpsprovider"
-	"go.opentelemetry.io/collector/confmap/provider/yamlprovider"
 
 	"go.opentelemetry.io/collector/otelcol"
-
-	"github.com/elastic/elastic-agent/internal/edot/otelcol/agentprovider"
 )
 
 const buildDescription = "Elastic opentelemetry-collector distribution"
@@ -44,6 +37,7 @@ type options struct {
 	resolverConfigProviders    []confmap.ProviderFactory
 	resolverConverterFactories []confmap.ConverterFactory
 	componentsFn               func() (otelcol.Factories, error)
+	validate                   bool
 }
 
 type SettingOpt func(o *options)
@@ -70,6 +64,14 @@ func WithComponents(fn func() (otelcol.Factories, error)) SettingOpt {
 	}
 }
 
+// forValidation selects the config providers of the validate command, which
+// may differ from the ones the collector runs with.
+func forValidation() SettingOpt {
+	return func(o *options) {
+		o.validate = true
+	}
+}
+
 func NewSettings(version string, configPaths []string, opts ...SettingOpt) *otelcol.CollectorSettings {
 	buildInfo := component.BuildInfo{
 		Command:     os.Args[0],
@@ -82,14 +84,7 @@ func NewSettings(version string, configPaths []string, opts ...SettingOpt) *otel
 		opt(&o)
 	}
 
-	providerFactories := []confmap.ProviderFactory{
-		fileprovider.NewFactory(),
-		envprovider.NewFactory(),
-		yamlprovider.NewFactory(),
-		httpprovider.NewFactory(),
-		httpsprovider.NewFactory(),
-		agentprovider.NewFactory(),
-	}
+	providerFactories := configProviderFactories(o.validate)
 	providerFactories = append(providerFactories, o.resolverConfigProviders...)
 	var converterFactories []confmap.ConverterFactory
 	converterFactories = append(converterFactories, o.resolverConverterFactories...)
