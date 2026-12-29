@@ -85,6 +85,23 @@ func DefaultGoTestUnitEdotArgs(cfg *Settings) GoTestArgs {
 	return args
 }
 
+// EdotDistributionTestRunExpr selects the tests that check what a collector
+// distribution contains: its components and its config providers.
+const EdotDistributionTestRunExpr = "^(TestDistribution.*|TestComponentsCommand)$"
+
+// GoTestEdotDistributionArgs returns the arguments for running the tests that
+// check the given collector distribution, built with its build tags. The rest
+// of the internal/edot unit tests assume the default distribution and only run
+// with it.
+func GoTestEdotDistributionArgs(cfg *Settings, dist EdotDistribution) GoTestArgs {
+	args := makeGoTestArgs(cfg, "Unit EDOT "+dist.Name)
+	args.WorkDir = EdotModuleDir
+	args.Tags = append(args.Tags, dist.Tags()...)
+	args.Packages = []string{"./otelcol/components/", "./otelcol/", "./cmd/"}
+	args.RunExpr = EdotDistributionTestRunExpr
+	return args
+}
+
 // DefaultGoTestIntegrationArgs returns a default set of arguments for running
 // all integration tests. We tag integration test files with 'integration'.
 func DefaultGoTestIntegrationArgs(cfg *Settings) GoTestArgs {

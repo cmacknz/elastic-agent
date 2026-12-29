@@ -642,11 +642,31 @@ func (Test) FIPSOnlyUnit(ctx context.Context) error {
 // internal/edot is a separate Go module, so Test.Unit does not reach its tests;
 // Test.All runs both. Honours the same env vars as Test.Unit (RACE_DETECTOR,
 // TEST_COVERAGE, FIPS); results are written to build/TEST-go-unit_edot.*.
+// It then runs the distribution tests once per other collector distribution,
+// with its build tags; results are written to build/TEST-go-unit_edot_<distribution>.*.
 func (Test) UnitEdot(ctx context.Context) error {
 	mg.Deps(Prepare.Env)
 	cfg := devtools.SettingsFromContext(ctx)
 	params := devtools.DefaultGoTestUnitEdotArgs(cfg)
-	return devtools.GoTest(ctx, params)
+	if err := devtools.GoTest(ctx, params); err != nil {
+		return err
+	}
+	return testEdotDistributions(ctx, cfg)
+}
+
+// testEdotDistributions runs the tests that check the components and config
+// providers of every collector distribution other than the default one, which
+// the full internal/edot unit test run covers.
+func testEdotDistributions(ctx context.Context, cfg *devtools.Settings) error {
+	for _, dist := range devtools.EdotDistributions {
+		if dist.IsDefault() || (cfg.Build.FIPSBuild && !dist.FIPS) {
+			continue
+		}
+		if err := devtools.GoTest(ctx, devtools.GoTestEdotDistributionArgs(cfg, dist)); err != nil {
+			return fmt.Errorf("testing the %s elastic-otel-collector distribution: %w", dist.Name, err)
+		}
+	}
+	return nil
 }
 
 // Coverage takes the coverages report from running all the tests and display the results in the browser.
@@ -4072,17 +4092,23 @@ func hasCleanOnExit(cfg *devtools.Settings) bool {
 }
 
 // GolangCrossBuild builds the elastic-otel-collector binary in the golang-crossbuild container.
-// Don't call directly; called from otel:crossBuild.
+// Don't call directly; called from otel:crossBuild and the other otel:crossBuild* targets.
+// EDOT_DISTRIBUTION selects the collector distribution, the default distribution when unset.
 func (Otel) GolangCrossBuild(ctx context.Context) error {
 	mg.Deps(EnsureCrossBuildOutputDir)
 
 	cfg := devtools.SettingsFromContext(ctx)
+	dist, err := devtools.EdotDistributionByName(os.Getenv(devtools.EdotDistributionEnvVar))
+	if err != nil {
+		return err
+	}
+
 	params := devtools.DefaultGolangCrossBuildArgs(cfg)
-	params.Name = "elastic-otel-collector-" + cfg.Build.GOOS + "-" + cfg.Platform().Arch
+	params.Name = dist.BinaryName() + "-" + cfg.Build.GOOS + "-" + cfg.Platform().Arch
 	params.OutputDir = "build/golang-crossbuild"
 	params.WorkDir = "internal/edot"
 	params.Package = "."
-	params.ExtraFlags = append(params.ExtraFlags, "-tags=agentbeat,grpcnotrace")
+	params.ExtraFlags = append(params.ExtraFlags, "-tags="+strings.Join(dist.Tags(), ","))
 	injectBuildVars(cfg, params.Vars)
 
 	// Workaround for https://github.com/golang/go/issues/75077: the Go PE linker assigns
@@ -4097,7 +4123,7 @@ func (Otel) GolangCrossBuild(ctx context.Context) error {
 	}
 
 	// embedded packetbeat is only included in a non-FIPS build
-	if !cfg.Build.FIPSBuild {
+	if dist.Packetbeat && !cfg.Build.FIPSBuild {
 		// requires the NPCAP installer on Windows
 		// ending '/' is required or the installer will not be copied to the correct location
 		if err := xpacketbeat.CopyNPCAPInstaller("beats/x-pack/packetbeat/npcap/installer/"); err != nil {
@@ -4161,65 +4187,47 @@ func npcapImageSelector(windowsNpcap bool) devtools.ImageSelectorFunc {
 	}
 }
 
-// CrossBuild builds the elastic-otel-collector binary in the golang-crossbuild container.
+// CrossBuild builds the default elastic-otel-collector distribution in the golang-crossbuild container.
 func (Otel) CrossBuild(ctx context.Context) error {
+	return crossBuildEdotDistribution(ctx, devtools.EdotDistributionDefault)
+}
+
+// CrossBuildEDR builds the EDR distribution of the elastic-otel-collector binary for all target
+// platforms. The binary is named elastic-otel-collector-edr-<goos>-<arch>.
+func (Otel) CrossBuildEDR(ctx context.Context) error {
+	return crossBuildEdotDistribution(ctx, devtools.EdotDistributionEDR)
+}
+
+// crossBuildEdotDistribution builds the named collector distribution for the
+// selected platforms it supports.
+func crossBuildEdotDistribution(ctx context.Context, name string) error {
 	mg.Deps(EnsureCrossBuildOutputDir)
 
 	cfg := devtools.SettingsFromContext(ctx)
+	dist, err := devtools.EdotDistributionByName(name)
+	if err != nil {
+		return err
+	}
+	if cfg.Build.FIPSBuild && !dist.FIPS {
+		log.Printf("Skipping cross-build of the %s elastic-otel-collector distribution: it has no FIPS build", dist.Name)
+		return nil
+	}
 
-	opts := []devtools.CrossBuildOption{devtools.WithName("elastic-otel-collector"), devtools.WithTarget("otel:golangCrossBuild")}
+	opts := []devtools.CrossBuildOption{
+		devtools.WithName(dist.BinaryName()),
+		devtools.WithTarget("otel:golangCrossBuild"),
+		devtools.WithEnv(devtools.EdotDistributionEnvVar, dist.Name),
+	}
+	if dist.Platforms != "" {
+		opts = append(opts, devtools.ForPlatforms(dist.Platforms))
+	}
 
-	// embedded packetbeat is only included in a non-FIPS build
-	if !cfg.Build.FIPSBuild {
+	if dist.Packetbeat && !cfg.Build.FIPSBuild {
 		// download the NPCAP installer
 		mg.SerialDeps(xpacketbeat.GetNpcapInstallerFn(filepath.Join("beats", "x-pack", "packetbeat")))
 		// use the npcap build image for windows
 		opts = append(opts, devtools.ImageSelector(npcapImageSelector(cfg.Docker.WindowsNpcap)))
 	}
-
-	return devtools.CrossBuild(ctx, cfg, opts...)
-}
-
-// GolangCrossBuildEDR builds the EDR flavor elastic-otel-collector binary inside the
-// golang-crossbuild container. Do not use directly; use Otel.CrossBuildEDR instead.
-// Built with the edr build tag, which removes beat subcommands and excludes
-// heartbeat and packetbeat receivers.
-func (Otel) GolangCrossBuildEDR(ctx context.Context) error {
-	mg.Deps(EnsureCrossBuildOutputDir)
-
-	cfg := devtools.SettingsFromContext(ctx)
-	params := devtools.DefaultGolangCrossBuildArgs(cfg)
-	params.Name = "elastic-otel-collector-edr-" + cfg.Build.GOOS + "-" + cfg.Platform().Arch
-	params.OutputDir = "build/golang-crossbuild"
-	params.WorkDir = "internal/edot"
-	params.Package = "."
-	params.ExtraFlags = append(params.ExtraFlags, "-tags=agentbeat,edr,grpcnotrace")
-	injectBuildVars(cfg, params.Vars)
-
-	if cfg.Build.DevBuild && cfg.Build.GOOS == "windows" {
-		if params.Env == nil {
-			params.Env = map[string]string{}
-		}
-		params.Env["GOEXPERIMENT"] = "nodwarf5"
-	}
-
-	if err := devtools.GolangCrossBuild(ctx, cfg, params); err != nil {
-		return err
-	}
-
-	return nil
-}
-
-// CrossBuildEDR builds the EDR flavor elastic-otel-collector binary for all target platforms.
-// The resulting binary is named elastic-otel-collector-edr-<goos>-<arch> and compiled with the
-// edr build tag, which removes beat subcommands and excludes heartbeat
-// and packetbeat receivers.
-func (Otel) CrossBuildEDR(ctx context.Context) error {
-	mg.Deps(EnsureCrossBuildOutputDir)
-
-	cfg := devtools.SettingsFromContext(ctx)
-
-	opts := []devtools.CrossBuildOption{devtools.WithName("elastic-otel-collector-edr"), devtools.WithTarget("otel:golangCrossBuildEDR")}
 
 	return devtools.CrossBuild(ctx, cfg, opts...)
 }
