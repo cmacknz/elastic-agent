@@ -16,6 +16,7 @@
 //
 //	default.go, default_*.go          no tag: the full component set
 //	edr.go, edr_*.go                  edr: the elastic-agent-edr flavor
+//	managed_integrations.go           managed_integrations: the elastic-agent-service image
 //
 // Every distribution defines the Distribution constant and the Default
 // function. Selecting two distribution tags therefore fails to compile, and the
@@ -33,6 +34,7 @@ package components
 // The names of the collector distributions. Each is also the build tag that
 // selects it, except DistributionDefault, which is built without a tag.
 const (
-	DistributionDefault = "default"
-	DistributionEDR     = "edr"
+	DistributionDefault             = "default"
+	DistributionEDR                 = "edr"
+	DistributionManagedIntegrations = "managed_integrations"
 )

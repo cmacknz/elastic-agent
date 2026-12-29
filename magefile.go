@@ -1053,7 +1053,9 @@ func PackageAgentCore(ctx context.Context) error {
 	}
 
 	fmt.Println("--- Build elastic-agent-core")
-	mg.CtxDeps(ctx, Update, Otel.Prepare, Otel.CrossBuild, CrossBuild, Build.WindowsArchiveRootBinary)
+	// The linux core packages also carry the managed integrations collector distribution, which the
+	// service Docker variant uses in place of the default collector.
+	mg.CtxDeps(ctx, Update, Otel.Prepare, Otel.CrossBuild, Otel.CrossBuildManagedIntegrations, CrossBuild, Build.WindowsArchiveRootBinary)
 
 	fmt.Println("--- Package elastic-agent-core")
 	coreSpec, err := devtools.LoadElasticAgentCorePackageSpec(cfg.ElasticBeatsDir)
@@ -4196,6 +4198,13 @@ func (Otel) CrossBuild(ctx context.Context) error {
 // platforms. The binary is named elastic-otel-collector-edr-<goos>-<arch>.
 func (Otel) CrossBuildEDR(ctx context.Context) error {
 	return crossBuildEdotDistribution(ctx, devtools.EdotDistributionEDR)
+}
+
+// CrossBuildManagedIntegrations builds the managed integrations distribution of the
+// elastic-otel-collector binary, used by the elastic-agent-service Docker image, for the selected
+// Linux platforms. The binary is named elastic-otel-collector-managed_integrations-linux-<arch>.
+func (Otel) CrossBuildManagedIntegrations(ctx context.Context) error {
+	return crossBuildEdotDistribution(ctx, devtools.EdotDistributionManagedIntegrations)
 }
 
 // crossBuildEdotDistribution builds the named collector distribution for the

@@ -1,0 +1,29 @@
+receivers:
+    - aws_cloudwatch
+    - awscloudwatch
+    - filebeatreceiver
+    - metricbeatreceiver
+    - nop
+    - prometheus
+    - verifier
+processors:
+    - beat
+    - ratelimit
+    - resource_detection
+    - resourcedetection
+    - transform
+exporters:
+    - elasticsearch
+    - nop
+connectors:
+    - forward
+extensions:
+    - awscredentialsprovider
+    - awsidentityfederation
+    - beatsauth
+    - elastic_diagnostics
+    - elastic_meter_lifecycle
+    - elasticsearch_storage
+    - elasticsearchauth
+    - headers_setter
+    - healthcheckv2

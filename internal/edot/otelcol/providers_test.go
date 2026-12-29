@@ -21,6 +21,10 @@ func TestDistributionConfigProviders(t *testing.T) {
 	want := map[string]struct{ run, validate []string }{
 		components.DistributionDefault: {run: all, validate: all},
 		components.DistributionEDR:     {run: all, validate: all},
+		components.DistributionManagedIntegrations: {
+			run:      []string{"env", "stdingob", "yaml"},
+			validate: []string{"env", "file", "stdingob", "yaml"},
+		},
 	}
 
 	expected, ok := want[components.Distribution]

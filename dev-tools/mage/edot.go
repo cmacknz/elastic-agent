@@ -39,8 +39,9 @@ type EdotDistribution struct {
 // The names of the collector distributions, matching the Distribution
 // constants in internal/edot/otelcol/components.
 const (
-	EdotDistributionDefault = "default"
-	EdotDistributionEDR     = "edr"
+	EdotDistributionDefault             = "default"
+	EdotDistributionEDR                 = "edr"
+	EdotDistributionManagedIntegrations = "managed_integrations"
 )
 
 // EdotDistributions are the collector distributions built from this
@@ -48,6 +49,8 @@ const (
 var EdotDistributions = []EdotDistribution{
 	{Name: EdotDistributionDefault, FIPS: true, Packetbeat: true},
 	{Name: EdotDistributionEDR, FIPS: true},
+	// Only for the elastic-agent-service Docker image.
+	{Name: EdotDistributionManagedIntegrations, Platforms: "linux/amd64 linux/arm64"},
 }
 
 // EdotDistributionByName returns the distribution called name. An empty name
