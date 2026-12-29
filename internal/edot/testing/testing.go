@@ -10,11 +10,12 @@ import (
 	"time"
 
 	"github.com/elastic/elastic-agent/internal/edot/cmd"
+	"github.com/elastic/elastic-agent/internal/edot/distribution"
 	"github.com/elastic/elastic-agent/internal/pkg/cli"
 )
 
 // This is a test binary used by the OTEL manager unit tests.
-// It mirrors the behavior of the real EDOT binary (internal/edot/main.go)
+// It mirrors the behavior of the real EDOT binary (internal/edot/distributions/default/elastic-otel-collector)
 // but registers only the minimal OTel components required by the tests
 // (see components.go) instead of the full EDOT component set.
 // It can be configured via env vars to simulate different scenarios:
@@ -51,7 +52,11 @@ func main() {
 		fmt.Println(`{"log.level":"debug","log.type":"event","message":"Publish event: test event log"}`)
 	}
 
-	collectorCmd := cmd.NewOtelCommandWithArgs(os.Args, cli.NewIOStreams(), testComponents)
+	collectorCmd := cmd.NewOtelCommandWithArgs(os.Args, cli.NewIOStreams(), distribution.Distribution{
+		Name:            "test",
+		Components:      testComponents,
+		ConfigProviders: distribution.StandardConfigProviders,
+	})
 	err = collectorCmd.Execute()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", err)

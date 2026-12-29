@@ -187,7 +187,7 @@ receivers:
     cloud: AzureCloud
     credentials: default_credentials
   # googlecloudmonitoring is intentionally omitted from this fixture (see
-  # internal/edot/otelcol/components/default.go for its registration): its
+  # internal/edot/distributions/default/distribution.go for its registration): its
   # Start() eagerly calls google.FindDefaultCredentials, which errors out
   # without real GCP Application Default Credentials. This fixture is used to
   # exercise starting every configured receiver, so a trivial config isn't

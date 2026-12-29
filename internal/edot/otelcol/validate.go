@@ -9,11 +9,12 @@ import (
 
 	"go.opentelemetry.io/collector/otelcol"
 
+	"github.com/elastic/elastic-agent/internal/edot/distribution"
 	"github.com/elastic/elastic-agent/internal/pkg/release"
 )
 
-func Validate(ctx context.Context, configPaths []string, componentsFn func() (otelcol.Factories, error)) error {
-	settings := NewSettings(release.Version(), configPaths, WithComponents(componentsFn))
+func Validate(ctx context.Context, configPaths []string, d distribution.Distribution) error {
+	settings := NewSettings(release.Version(), configPaths, WithDistribution(d), forValidation())
 	col, err := otelcol.NewCollector(*settings)
 	if err != nil {
 		return err

@@ -11,7 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/elastic/elastic-agent/internal/edot/otelcol/components"
+	defaultdist "github.com/elastic/elastic-agent/internal/edot/distributions/default"
 )
 
 func TestValidateCommand(t *testing.T) {
@@ -54,7 +54,7 @@ func TestValidateCommand(t *testing.T) {
 
 	for _, tc := range tt {
 		t.Run(tc.Name, func(t *testing.T) {
-			err := validateOtelConfig(context.Background(), tc.ConfigPaths, components.Default())
+			err := validateOtelConfig(context.Background(), tc.ConfigPaths, defaultdist.Distribution())
 
 			if tc.ExpectingErr {
 				require.Error(t, err)

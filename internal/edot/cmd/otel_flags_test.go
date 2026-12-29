@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/elastic/elastic-agent/internal/edot/distribution"
 	"github.com/elastic/elastic-agent/internal/pkg/agent/application/paths"
 )
 
@@ -30,7 +31,7 @@ func TestOtelFlagsSetup(t *testing.T) {
 }
 
 func TestGetConfigFiles(t *testing.T) {
-	cmd := NewOtelCommandWithArgs(nil, nil, nil)
+	cmd := NewOtelCommandWithArgs(nil, nil, distribution.Distribution{})
 	configFile := "sample.yaml"
 	require.NoError(t, cmd.Flag(otelConfigFlagName).Value.Set(configFile))
 
@@ -46,7 +47,7 @@ func TestGetConfigFiles(t *testing.T) {
 }
 
 func TestGetConfigFilesWithDefault(t *testing.T) {
-	cmd := NewOtelCommandWithArgs(nil, nil, nil)
+	cmd := NewOtelCommandWithArgs(nil, nil, distribution.Distribution{})
 
 	setVal := "set=val"
 	sets, err := getSets([]string{setVal})
@@ -60,7 +61,7 @@ func TestGetConfigFilesWithDefault(t *testing.T) {
 }
 
 func TestGetConfigErrorWhenNoConfig(t *testing.T) {
-	cmd := NewOtelCommandWithArgs(nil, nil, nil)
+	cmd := NewOtelCommandWithArgs(nil, nil, distribution.Distribution{})
 
 	_, err := GetConfigFiles(cmd.Flags(), false)
 	require.Error(t, err)

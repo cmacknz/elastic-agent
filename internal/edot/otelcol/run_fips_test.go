@@ -15,12 +15,12 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/collector/otelcol"
 
-	"github.com/elastic/elastic-agent/internal/edot/otelcol/components"
+	defaultdist "github.com/elastic/elastic-agent/internal/edot/distributions/default"
 )
 
 func TestStartCollectorFIPS(t *testing.T) {
 	configFiles := getConfigFiles("all-components-fips.yml")
-	settings := NewSettings("test", configFiles, WithComponents(components.Default()))
+	settings := NewSettings("test", configFiles, WithDistribution(defaultdist.Distribution()))
 
 	collector, err := otelcol.NewCollector(*settings)
 	require.NoError(t, err)

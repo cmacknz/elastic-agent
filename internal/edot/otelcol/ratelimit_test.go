@@ -32,7 +32,7 @@ import (
 
 	mockes "github.com/elastic/mock-es/pkg/api"
 
-	"github.com/elastic/elastic-agent/internal/edot/otelcol/components"
+	defaultdist "github.com/elastic/elastic-agent/internal/edot/distributions/default"
 )
 
 // newLogExportRequest creates a minimal log export request with a
@@ -86,7 +86,7 @@ service:
       exporters: [elasticsearch]
 `, port, processorsBlock, esURL)
 
-	settings := NewSettings("test", []string{"yaml:" + cfg}, WithComponents(components.Default()))
+	settings := NewSettings("test", []string{"yaml:" + cfg}, WithDistribution(defaultdist.Distribution()))
 	collector, err := otelcol.NewCollector(*settings)
 	require.NoError(t, err)
 

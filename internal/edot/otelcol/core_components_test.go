@@ -48,7 +48,7 @@ type GoListModule struct {
 // by running `go list -json` and parsing the output
 func extractComponentsFromDeps() ([]string, error) {
 	// Run go list -json to get the dependencies
-	cmd := exec.Command("go", "list", "-json", "github.com/elastic/elastic-agent/internal/edot")
+	cmd := exec.Command("go", "list", "-json", "github.com/elastic/elastic-agent/internal/edot/distributions/default/elastic-otel-collector")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to run go list command: %w", err)

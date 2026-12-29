@@ -21,6 +21,7 @@ import (
 
 	"github.com/elastic/beats/v7/libbeat/beat"
 
+	"github.com/elastic/elastic-agent/internal/edot/distribution"
 	edotOtelCol "github.com/elastic/elastic-agent/internal/edot/otelcol"
 	"github.com/elastic/elastic-agent/internal/pkg/cli"
 	"github.com/elastic/elastic-agent/internal/pkg/hostinfo"
@@ -40,7 +41,20 @@ func initBeatHostnameFromEnv() {
 	beat.SetHostnameOverride(hostinfo.Override())
 }
 
-func NewOtelCommandWithArgs(args []string, streams *cli.IOStreams, componentsFn func() (otelcol.Factories, error)) *cobra.Command {
+// Main runs the collector binary of the distribution d: the otel command,
+// with d's beat subcommands. Every distribution's main package calls it.
+func Main(d distribution.Distribution) {
+	cmd := NewOtelCommandWithArgs(os.Args, cli.NewIOStreams(), d)
+	if d.BeatCommands != nil {
+		cmd.AddCommand(d.BeatCommands()...)
+	}
+	if err := cmd.Execute(); err != nil {
+		fmt.Fprintf(os.Stderr, "%v\n", err)
+		os.Exit(1)
+	}
+}
+
+func NewOtelCommandWithArgs(args []string, streams *cli.IOStreams, d distribution.Distribution) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "otel",
 		Short: "Start the Elastic Agent in otel mode",
@@ -65,7 +79,7 @@ func NewOtelCommandWithArgs(args []string, streams *cli.IOStreams, componentsFn 
 			if err := prepareEnv(); err != nil {
 				return err
 			}
-			return RunCollector(cmd.Context(), cfgFiles, supervised, supervisedLoggingLevel, supervisedMonitoringURL, componentsFn)
+			return RunCollector(cmd.Context(), cfgFiles, supervised, supervisedLoggingLevel, supervisedMonitoringURL, d)
 		},
 		PreRun: func(c *cobra.Command, args []string) {
 			// hide inherited flags not to bloat help with flags not related to otel
@@ -82,8 +96,8 @@ func NewOtelCommandWithArgs(args []string, streams *cli.IOStreams, componentsFn 
 	})
 
 	SetupOtelFlags(cmd.Flags())
-	cmd.AddCommand(newValidateCommandWithArgs(args, streams, componentsFn))
-	cmd.AddCommand(newComponentsCommandWithArgs(args, streams, componentsFn))
+	cmd.AddCommand(newValidateCommandWithArgs(args, streams, d))
+	cmd.AddCommand(newComponentsCommandWithArgs(args, streams, d.Components))
 	cmd.AddCommand(newOtelDiagnosticsCommand(streams))
 
 	return cmd
@@ -95,7 +109,7 @@ func hideInheritedFlags(c *cobra.Command) {
 	})
 }
 
-func RunCollector(cmdCtx context.Context, configFiles []string, supervised bool, supervisedLoggingLevel string, supervisedMonitoringURL string, componentsFn func() (otelcol.Factories, error)) error {
+func RunCollector(cmdCtx context.Context, configFiles []string, supervised bool, supervisedLoggingLevel string, supervisedMonitoringURL string, d distribution.Distribution) error {
 	if supervised {
 		// Agent-generated configs pass the override to each Beat receiver through its native
 		// hostname setting. Set the process-wide value before OTel constructs processors so
@@ -104,7 +118,7 @@ func RunCollector(cmdCtx context.Context, configFiles []string, supervised bool,
 		initBeatHostnameFromEnv()
 	}
 
-	settings, err := prepareCollectorSettings(configFiles, supervised, supervisedLoggingLevel, componentsFn)
+	settings, err := prepareCollectorSettings(configFiles, supervised, supervisedLoggingLevel, d)
 	if err != nil {
 		return fmt.Errorf("failed to prepare collector settings: %w", err)
 	}
@@ -150,10 +164,10 @@ type edotSettings struct {
 	otelSettings *otelcol.CollectorSettings
 }
 
-func prepareCollectorSettings(configFiles []string, supervised bool, supervisedLoggingLevel string, componentsFn func() (otelcol.Factories, error)) (edotSettings, error) {
+func prepareCollectorSettings(configFiles []string, supervised bool, supervisedLoggingLevel string, d distribution.Distribution) (edotSettings, error) {
 	var settings edotSettings
 	baseOpts := []edotOtelCol.SettingOpt{
-		edotOtelCol.WithComponents(componentsFn),
+		edotOtelCol.WithDistribution(d),
 	}
 	if supervised {
 		settings.otelSettings = edotOtelCol.NewSettings(release.Version(), configFiles, baseOpts...)

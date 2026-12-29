@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/collector/otelcol"
 
-	"github.com/elastic/elastic-agent/internal/edot/otelcol/components"
+	defaultdist "github.com/elastic/elastic-agent/internal/edot/distributions/default"
 )
 
 func TestStartCollector(t *testing.T) {
@@ -41,7 +41,7 @@ func TestStartCollector(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.configFile, func(t *testing.T) {
 			configFiles := getConfigFiles(tc.configFile)
-			settings := NewSettings("test", configFiles, WithComponents(components.Default()))
+			settings := NewSettings("test", configFiles, WithDistribution(defaultdist.Distribution()))
 
 			collector, err := otelcol.NewCollector(*settings)
 			require.NoError(t, err)
