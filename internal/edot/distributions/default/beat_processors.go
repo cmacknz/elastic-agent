@@ -4,7 +4,7 @@
 
 //go:build linux || darwin || windows
 
-package components
+package defaultdist
 
 import (
 	// Register beat processors used by the beatprocessor OTel component.

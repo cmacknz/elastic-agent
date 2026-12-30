@@ -23,7 +23,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric"
 
 	"github.com/elastic/beats/v7/pkg/mapstr"
-	"github.com/elastic/elastic-agent/internal/edot/otelcol/components"
+	defaultdist "github.com/elastic/elastic-agent/internal/edot/distributions/default"
 	"github.com/elastic/mock-es/pkg/api"
 )
 
@@ -110,7 +110,7 @@ service:
 		template.Must(template.New("config").Parse(cfg)).Execute(&configBuffer, configParams),
 	)
 
-	settings := NewSettings("test", []string{"yaml:" + configBuffer.String()}, WithDistribution(components.Distribution()))
+	settings := NewSettings("test", []string{"yaml:" + configBuffer.String()}, WithDistribution(defaultdist.Distribution()))
 
 	featuregate.GlobalRegistry().Set("telemetry.newPipelineTelemetry", true)
 	collector, err := otelcol.NewCollector(*settings)
@@ -275,7 +275,7 @@ service:
 		template.Must(template.New("config").Parse(cfg)).Execute(&configBuffer, configParams),
 	)
 
-	settings := NewSettings("test", []string{"yaml:" + configBuffer.String()}, WithDistribution(components.Distribution()))
+	settings := NewSettings("test", []string{"yaml:" + configBuffer.String()}, WithDistribution(defaultdist.Distribution()))
 
 	featuregate.GlobalRegistry().Set("telemetry.newPipelineTelemetry", true)
 	collector, err := otelcol.NewCollector(*settings)

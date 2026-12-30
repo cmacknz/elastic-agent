@@ -2,13 +2,11 @@
 // or more contributor license agreements. Licensed under the Elastic License 2.0;
 // you may not use this file except in compliance with the Elastic License 2.0.
 
-package main
+//go:build !linux
 
-import (
-	edotcmd "github.com/elastic/elastic-agent/internal/edot/cmd"
-	"github.com/elastic/elastic-agent/internal/edot/otelcol/components"
-)
+package defaultdist
 
-func main() {
-	edotcmd.Main(components.Distribution())
-}
+import "go.opentelemetry.io/collector/receiver"
+
+// osSpecificReceivers returns nothing outside Linux.
+func osSpecificReceivers() []receiver.Factory { return nil }

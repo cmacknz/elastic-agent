@@ -13,7 +13,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func prepareCommand(rootCmd *cmd.BeatsRootCmd) *cobra.Command {
+// Command returns a beat's root command prepared to run as a hidden
+// subcommand of the collector, through which the agent runs the beat in the
+// process runtime. Distributions call it for each beat they include.
+func Command(rootCmd *cmd.BeatsRootCmd) *cobra.Command {
 	var origPersistentPreRun func(cmd *cobra.Command, args []string)
 	var origPersistentPreRunE func(cmd *cobra.Command, args []string) error
 	origPersistentPreRun = rootCmd.PersistentPreRun

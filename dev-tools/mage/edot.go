@@ -51,7 +51,7 @@ const (
 // EdotDistributions are the collector distributions built from this
 // repository.
 var EdotDistributions = []EdotDistribution{
-	{Name: EdotDistributionDefault, Package: ".", FIPS: true, Packetbeat: true},
+	{Name: EdotDistributionDefault, Package: "./distributions/default/elastic-otel-collector", FIPS: true, Packetbeat: true},
 	// beats trims the filebeat and metricbeat inputs of EDR builds with the edr tag.
 	{Name: EdotDistributionEDR, Package: "./distributions/edr/elastic-otel-collector", FIPS: true, BeatsTags: []string{"edr"}},
 }

@@ -5,19 +5,15 @@
 // Package distribution defines what a build of the elastic-otel-collector
 // binary contains.
 //
-// A distribution is a package that returns a Distribution, with a main
-// package of its own. A binary contains only what its distribution's package
-// imports, so distributions sit side by side in one module, every go build,
-// go vet, go test and lint run over the module covers all of them, and no
-// build tag selects one. The only build tags a distribution uses are the
-// ones every Go program may need: requirefips, to keep components that are
-// not FIPS capable out of FIPS builds, and GOOS file suffixes for platform
-// specific components.
-//
-// The EDR distribution is a package under internal/edot/distributions, with
-// its main package in its elastic-otel-collector directory. The default
-// distribution is still defined in internal/edot/otelcol/components, and its
-// main package is internal/edot.
+// Each distribution is a package under internal/edot/distributions that
+// returns a Distribution, with a main package of its own in its
+// elastic-otel-collector directory. A binary contains only what its
+// distribution's package imports, so the distributions sit side by side in
+// one module, every go build, go vet, go test and lint run over the module
+// covers all of them, and no build tag selects one. The only build tags a
+// distribution uses are the ones every Go program may need: requirefips, to
+// keep components that are not FIPS capable out of FIPS builds, and GOOS file
+// suffixes for platform specific components.
 //
 // The mage table in dev-tools/mage/edot.go lists the distributions, the
 // package each is built from, and the build tags beats needs for it.
