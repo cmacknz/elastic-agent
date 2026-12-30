@@ -33,6 +33,7 @@ import (
 
 	"github.com/elastic/elastic-agent/dev-tools/mage/pkgcommon"
 	"github.com/elastic/elastic-agent/dev-tools/packaging"
+	"github.com/elastic/elastic-agent/pkg/component"
 )
 
 const (
@@ -1015,6 +1016,52 @@ func componentFilesNotSupportingPackageType(components []packaging.BinarySpec, p
 		}
 	}
 	return excluded
+}
+
+// componentFilesNotInSpec returns the base names of the files of components
+// that packages.yml defines but that are not in the given list: the binary, its
+// spec file, the component_files its spec in specsDir declares, and the
+// LICENSE and NOTICE files its archive ships. Package
+// types that copy the whole components drop path use it to leave out the
+// components another package spec of the same run put there. The
+// elastic-agent core components are never excluded.
+func componentFilesNotInSpec(components []packaging.BinarySpec, specsDir string) ([]string, error) {
+	all, err := packaging.Components()
+	if err != nil {
+		return nil, fmt.Errorf("retrieving defined components: %w", err)
+	}
+
+	included := map[string]bool{}
+	for _, comp := range components {
+		included[comp.BinaryName] = true
+	}
+
+	var excluded []string
+	seen := map[string]bool{}
+	for _, comp := range all {
+		if included[comp.BinaryName] || seen[comp.BinaryName] ||
+			comp.ProjectName == AgentCoreProjectName || comp.ProjectName == AgentEDRCoreProjectName {
+			continue
+		}
+		seen[comp.BinaryName] = true
+		excluded = append(excluded, "LICENSE."+comp.BinaryName+".txt", "NOTICE."+comp.BinaryName+".txt")
+
+		specFile := filepath.Join(specsDir, comp.BinaryName+".spec.yml")
+		content, err := os.ReadFile(specFile)
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			excluded = append(excluded, comp.BinaryName, comp.BinaryName+".spec.yml")
+		case err != nil:
+			return nil, fmt.Errorf("reading component spec %q: %w", specFile, err)
+		default:
+			files, err := component.ParseComponentFiles(content, specFile, true)
+			if err != nil {
+				return nil, fmt.Errorf("parsing component spec %q: %w", specFile, err)
+			}
+			excluded = append(excluded, files...)
+		}
+	}
+	return excluded, nil
 }
 
 // archiveEntryName returns the archive entry name for the file found at

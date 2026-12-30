@@ -11,8 +11,10 @@ import (
 )
 
 func TestDistribution(t *testing.T) {
+	all := []string{"env", "file", "http", "https", "stdingob", "yaml"}
 	distributiontest.Check(t, Distribution(), distributiontest.Want{
-		ComponentList:   distributiontest.Name(Name, false),
-		ConfigProviders: []string{"env", "file", "http", "https", "stdingob", "yaml"},
+		ComponentList: distributiontest.Name(Name, false),
+		Run:           all,
+		Validate:      all,
 	})
 }

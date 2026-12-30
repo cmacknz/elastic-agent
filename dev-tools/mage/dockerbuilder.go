@@ -18,6 +18,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -119,6 +120,11 @@ func (b *dockerBuilder) exposePorts() []string {
 }
 
 func (b *dockerBuilder) copyFiles() error {
+	excludedFn, err := b.excludedComponentFilesFn()
+	if err != nil {
+		return err
+	}
+
 	for _, f := range b.Files {
 		source := f.Source
 		var checkFn func(string) bool
@@ -148,7 +154,7 @@ func (b *dockerBuilder) copyFiles() error {
 			target = filepath.Dir(target) // target pointing to spec file
 		}
 
-		if err := CopyWithCheck(source, target, checkFn); err != nil {
+		if err := CopyWithCheck(source, target, anySkip(checkFn, excludedFn)); err != nil {
 			if f.SkipOnMissing && errors.Is(err, os.ErrNotExist) {
 				continue
 			}
@@ -156,6 +162,37 @@ func (b *dockerBuilder) copyFiles() error {
 		}
 	}
 	return nil
+}
+
+// excludedComponentFilesFn returns a SkipFn for the files of components that
+// this spec does not list. The components drop path is shared by every
+// package spec of a packaging run, so it holds the components of all of them;
+// a spec that lists its components gets only those in its image. A spec that
+// lists no components gets whatever the drop path holds.
+func (b *dockerBuilder) excludedComponentFilesFn() (SkipFn, error) {
+	if len(b.Components) == 0 {
+		return nil, nil
+	}
+	excluded, err := componentFilesNotInSpec(b.Components, filepath.Join(b.cfg.ElasticBeatsDir, "specs"))
+	if err != nil {
+		return nil, err
+	}
+	return func(path string) bool {
+		return slices.Contains(excluded, filepath.Base(path))
+	}, nil
+}
+
+// anySkip returns a SkipFn that skips a path when any of fns, ignoring nil
+// ones, skips it.
+func anySkip(fns ...SkipFn) SkipFn {
+	return func(path string) bool {
+		for _, fn := range fns {
+			if fn != nil && fn(path) {
+				return true
+			}
+		}
+		return false
+	}
 }
 
 func (b *dockerBuilder) prepareBuild() error {

@@ -44,8 +44,9 @@ type EdotDistribution struct {
 
 // The names of the collector distributions.
 const (
-	EdotDistributionDefault = "default"
-	EdotDistributionEDR     = "edr"
+	EdotDistributionDefault             = "default"
+	EdotDistributionEDR                 = "edr"
+	EdotDistributionManagedIntegrations = "managed_integrations"
 )
 
 // EdotDistributions are the collector distributions built from this
@@ -54,6 +55,8 @@ var EdotDistributions = []EdotDistribution{
 	{Name: EdotDistributionDefault, Package: "./distributions/default/elastic-otel-collector", FIPS: true, Packetbeat: true},
 	// beats trims the filebeat and metricbeat inputs of EDR builds with the edr tag.
 	{Name: EdotDistributionEDR, Package: "./distributions/edr/elastic-otel-collector", FIPS: true, BeatsTags: []string{"edr"}},
+	// Only for the elastic-agent-service Docker image.
+	{Name: EdotDistributionManagedIntegrations, Package: "./distributions/managed_integrations/elastic-otel-collector", Platforms: "linux/amd64 linux/arm64"},
 }
 
 // EdotDistributionByName returns the distribution called name. An empty name

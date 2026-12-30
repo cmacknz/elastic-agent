@@ -39,6 +39,7 @@ type options struct {
 	resolverConfigProviders    []confmap.ProviderFactory
 	resolverConverterFactories []confmap.ConverterFactory
 	distribution               distribution.Distribution
+	validate                   bool
 }
 
 type SettingOpt func(o *options)
@@ -66,6 +67,14 @@ func WithDistribution(d distribution.Distribution) SettingOpt {
 	}
 }
 
+// forValidation selects the config providers of the validate command, which
+// may differ from the ones the collector runs with.
+func forValidation() SettingOpt {
+	return func(o *options) {
+		o.validate = true
+	}
+}
+
 func NewSettings(version string, configPaths []string, opts ...SettingOpt) *otelcol.CollectorSettings {
 	buildInfo := component.BuildInfo{
 		Command:     os.Args[0],
@@ -80,7 +89,7 @@ func NewSettings(version string, configPaths []string, opts ...SettingOpt) *otel
 
 	var providerFactories []confmap.ProviderFactory
 	if o.distribution.ConfigProviders != nil {
-		providerFactories = o.distribution.ConfigProviders()
+		providerFactories = o.distribution.ConfigProviders(o.validate)
 	}
 	providerFactories = append(providerFactories, o.resolverConfigProviders...)
 	var converterFactories []confmap.ConverterFactory

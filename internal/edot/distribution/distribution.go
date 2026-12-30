@@ -41,8 +41,9 @@ type Distribution struct {
 	// run. A configuration that uses any other component type is rejected.
 	Components func() (otelcol.Factories, error)
 	// ConfigProviders returns the providers that resolve the collector
-	// configuration.
-	ConfigProviders func() []confmap.ProviderFactory
+	// configuration. validate is true for the validate command, which may
+	// accept sources the running collector does not.
+	ConfigProviders func(validate bool) []confmap.ProviderFactory
 	// BeatCommands returns the hidden beat subcommands of the binary, through
 	// which the agent runs beats inputs in the process runtime. Nil adds none.
 	BeatCommands func() []*cobra.Command
@@ -50,8 +51,8 @@ type Distribution struct {
 
 // StandardConfigProviders returns every config provider a collector
 // configuration can use: file, env, yaml, http, https and the agent's
-// elasticagent provider.
-func StandardConfigProviders() []confmap.ProviderFactory {
+// elasticagent provider, for running and for validation alike.
+func StandardConfigProviders(bool) []confmap.ProviderFactory {
 	return []confmap.ProviderFactory{
 		fileprovider.NewFactory(),
 		envprovider.NewFactory(),

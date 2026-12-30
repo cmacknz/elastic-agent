@@ -12,9 +12,11 @@ import (
 )
 
 func TestDistribution(t *testing.T) {
+	all := []string{"env", "file", "http", "https", "stdingob", "yaml"}
 	distributiontest.Check(t, Distribution(), distributiontest.Want{
 		// The profiling receiver is only registered on Linux.
-		ComponentList:   distributiontest.Name(Name, runtime.GOOS == "linux"),
-		ConfigProviders: []string{"env", "file", "http", "https", "stdingob", "yaml"},
+		ComponentList: distributiontest.Name(Name, runtime.GOOS == "linux"),
+		Run:           all,
+		Validate:      all,
 	})
 }

@@ -312,6 +312,13 @@ shared:
       - *comp-pf-elastic-symbolizer
       - *comp-pf-host-agent
 
+  # components for the service variant, the elastic-agent-service image that runs managed integrations.
+  # Component files in the drop path that belong to components not listed here are left out of the image.
+  - &elastic_agent_service_components
+    components:
+      - *comp-cloudbeat
+      - *comp-connectors
+
   # components included in FIPS-capable elastic-agent package specs
   - &elastic_agent_fips_components
     components:
@@ -660,6 +667,18 @@ shared:
     'components/elastic-otel-collector.spec.yml':
       source: '{{ repo.RootDir }}/internal/edot/spec.yml'
       mode: 0644
+
+  # The managed integrations collector distribution, built into the linux elastic-agent-core packages
+  # next to the default collector and used by the service Docker variant.
+  - &agent_otel_collector_binary_spec_managed_integrations_core
+    'components/distributions/managed_integrations/elastic-otel-collector{{.BinaryExt}}':
+      source: '{{ repo.RootDir }}/build/golang-crossbuild/elastic-otel-collector-managed_integrations-{{.GOOS}}-{{.Platform.Arch}}{{.BinaryExt}}'
+      mode: 0755
+
+  - &agent_otel_collector_binary_spec_managed_integrations
+    'data/{{.BeatName}}-{{ core_commit_short }}/components/elastic-otel-collector{{.BinaryExt}}':
+      source: '{{ repo.RootDir }}/build/core/extracted/{{.GOOS}}-{{.Platform.Arch}}/components/distributions/managed_integrations/elastic-otel-collector{{.BinaryExt}}'
+      mode: 0755
 
   - &agent_otel_collector_binary_spec_edr_core
     'components/elastic-otel-collector{{.BinaryExt}}':
@@ -1100,12 +1119,16 @@ shared:
         template: '{{ elastic_beats_dir }}/dev-tools/packaging/files/linux/metricbeat.sh.tmpl'
         mode: 0755
 
-  # service build is based on previous cloud variant
+  # service build is based on previous cloud variant, with its own component list and the managed
+  # integrations collector distribution. This spec must come before the cloud specs it is merged with,
+  # so that its components and its collector file replace theirs.
   - &agent_docker_service_spec
+    <<: *elastic_agent_service_components
     docker_variant: 'service'
     extra_tags:
       - 'git-{{ substring core_commit 0 12 }}'
     files:
+      <<: *agent_otel_collector_binary_spec_managed_integrations
       # Use the core version because the package version can contain build metadata for Independent Agent Releases
       # IAR typically use non-IAR components, so we should use the version without build metadata here.
       # TODO: Clarify what these versions should actually use and whether it matters at all.
@@ -1570,7 +1593,7 @@ specs:
         files:
           '{{.BeatName}}{{.BinaryExt}}':
             source: ./build/golang-crossbuild/{{.BeatName}}-{{.GOOS}}-{{.Platform.Arch}}{{.BinaryExt}}
-          <<: [*osquerybeat_extension_core, *osquerybeat_osqueryd_core, *osquerybeat_osquery_lenses_core, *osquerybeat_osquery_certs_core, *metricbeat_lightweight_module_core, *agent_otel_collector_binary_spec_core]
+          <<: [*osquerybeat_extension_core, *osquerybeat_osqueryd_core, *osquerybeat_osquery_lenses_core, *osquerybeat_osquery_certs_core, *metricbeat_lightweight_module_core, *agent_otel_collector_binary_spec_core, *agent_otel_collector_binary_spec_managed_integrations_core]
 
     - os: aix
       types: [tgz]

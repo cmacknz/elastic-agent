@@ -14,7 +14,7 @@ import (
 )
 
 func Validate(ctx context.Context, configPaths []string, d distribution.Distribution) error {
-	settings := NewSettings(release.Version(), configPaths, WithDistribution(d))
+	settings := NewSettings(release.Version(), configPaths, WithDistribution(d), forValidation())
 	col, err := otelcol.NewCollector(*settings)
 	if err != nil {
 		return err

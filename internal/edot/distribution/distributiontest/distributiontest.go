@@ -32,9 +32,9 @@ type Want struct {
 	// ComponentList names the file in the package's testdata directory that
 	// lists the component types of the distribution, as Name returns it.
 	ComponentList string
-	// ConfigProviders are the sorted schemes of the distribution's config
-	// providers.
-	ConfigProviders []string
+	// Run and Validate are the sorted config provider schemes of the running
+	// collector and of the validate command.
+	Run, Validate []string
 }
 
 // Name returns the name of a distribution's component list: the distribution
@@ -65,7 +65,8 @@ func Check(t *testing.T, d distribution.Distribution, want Want) {
 	t.Run("components", func(t *testing.T) { checkComponents(t, d, want.ComponentList) })
 	t.Run("components command", func(t *testing.T) { checkComponentsCommand(t, d) })
 	t.Run("config providers", func(t *testing.T) {
-		require.Equal(t, want.ConfigProviders, providerSchemes(d.ConfigProviders()))
+		require.Equal(t, want.Run, providerSchemes(d.ConfigProviders(false)), "run")
+		require.Equal(t, want.Validate, providerSchemes(d.ConfigProviders(true)), "validate")
 	})
 }
 
