@@ -16,9 +16,11 @@ import (
 const collectorFile = "data/{{.BeatName}}-{{ core_commit_short }}/components/elastic-otel-collector{{.BinaryExt}}"
 
 // TestServiceDockerVariantSpec checks the service Docker variant, the
-// elastic-agent-service image that runs managed integrations: it has only the
-// components managed integrations use and the managed integrations collector
-// distribution, while the cloud variant it is based on keeps its own.
+// elastic-agent-service and elastic-agent-service-fips images that run managed
+// integrations: they have only the components managed integrations use (none
+// in FIPS, where cloudbeat and connectors are not available) and the managed
+// integrations collector distribution, while the cloud variant they are based
+// on keeps its own.
 func TestServiceDockerVariantSpec(t *testing.T) {
 	pkgs, err := LoadSpecs("../packaging/packages.yml")
 	require.NoError(t, err)
@@ -32,11 +34,18 @@ func TestServiceDockerVariantSpec(t *testing.T) {
 			cloud = append(cloud, pkg)
 		}
 	}
-	require.Len(t, service, 2, "expected a service image for linux/amd64 and linux/arm64")
+	require.Len(t, service, 4, "expected a service and a service FIPS image for linux/amd64 and linux/arm64")
 	require.NotEmpty(t, cloud)
 
 	for _, pkg := range service {
-		assert.ElementsMatch(t, []string{"cloudbeat", "connectors"}, binaryNames(pkg.Spec.Components), "service components for %s", pkg.Arch)
+		if pkg.Spec.FIPS {
+			assert.Equal(t, "elastic-agent-service-fips", pkg.Spec.Name, "service FIPS name for %s", pkg.Arch)
+			// Not nil: an empty list keeps every component in the drop path out of the image.
+			assert.NotNil(t, pkg.Spec.Components, "service FIPS components for %s", pkg.Arch)
+			assert.Empty(t, pkg.Spec.Components, "service FIPS components for %s", pkg.Arch)
+		} else {
+			assert.ElementsMatch(t, []string{"cloudbeat", "connectors"}, binaryNames(pkg.Spec.Components), "service components for %s", pkg.Arch)
+		}
 		require.Contains(t, pkg.Spec.Files, collectorFile)
 		assert.Contains(t, pkg.Spec.Files[collectorFile].Source, "/components/distributions/managed_integrations/elastic-otel-collector", "service collector for %s", pkg.Arch)
 	}
@@ -49,13 +58,13 @@ func TestServiceDockerVariantSpec(t *testing.T) {
 	// The service images take the managed integrations collector from the linux core packages.
 	var linuxCore int
 	for _, pkg := range pkgs["elastic_agent_core"] {
-		if pkg.OS != "linux" || pkg.Spec.FIPS {
+		if pkg.OS != "linux" {
 			continue
 		}
 		linuxCore++
-		assert.Contains(t, pkg.Spec.Files, "components/distributions/managed_integrations/elastic-otel-collector{{.BinaryExt}}")
+		assert.Contains(t, pkg.Spec.Files, "components/distributions/managed_integrations/elastic-otel-collector{{.BinaryExt}}", "linux core, FIPS %v", pkg.Spec.FIPS)
 	}
-	assert.Equal(t, 1, linuxCore)
+	assert.Equal(t, 2, linuxCore, "expected a linux core and a linux core FIPS package")
 }
 
 func binaryNames(components []packaging.BinarySpec) []string {

@@ -167,10 +167,11 @@ func (b *dockerBuilder) copyFiles() error {
 // excludedComponentFilesFn returns a SkipFn for the files of components that
 // this spec does not list. The components drop path is shared by every
 // package spec of a packaging run, so it holds the components of all of them;
-// a spec that lists its components gets only those in its image. A spec that
-// lists no components gets whatever the drop path holds.
+// a spec that lists its components gets only those in its image, and a spec
+// with an empty list (components: []) gets none of them. A spec without a
+// components key gets whatever the drop path holds.
 func (b *dockerBuilder) excludedComponentFilesFn() (SkipFn, error) {
-	if len(b.Components) == 0 {
+	if b.Components == nil {
 		return nil, nil
 	}
 	excluded, err := componentFilesNotInSpec(b.Components, filepath.Join(b.cfg.ElasticBeatsDir, "specs"))

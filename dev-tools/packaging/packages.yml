@@ -1142,6 +1142,19 @@ shared:
         source: '{{ elastic_beats_dir }}/specs/connectors.spec.yml'
         mode: 0644
 
+  # FIPS service build, the elastic-agent-service-fips image. Neither cloudbeat nor connectors is FIPS
+  # capable, so the image lists no components: it runs managed integrations inputs in the FIPS build of
+  # the managed integrations collector distribution only. Like the service spec, it must come before the
+  # FIPS specs it is merged with.
+  - &agent_docker_service_fips_spec
+    docker_variant: 'service'
+    name: 'elastic-agent-service-fips'
+    docker_image_name_template: '{{.BeatName}}-service-fips'
+    extra_tags:
+      - 'git-{{ substring core_commit 0 12 }}'
+    files:
+      <<: *agent_otel_collector_binary_spec_managed_integrations
+
   - &agent_docker_edot_spec
     <<: *agent_binary_spec_no_component_files
     docker_variant: 'elastic-otel-collector'
@@ -1520,6 +1533,22 @@ specs:
         name: "elastic-agent-cloud-fips"
         docker_image_name_template: "{{.BeatName}}-cloud-fips"
 
+    - os: linux
+      arch: amd64
+      types: [ docker ]
+      spec:
+        <<: [*elastic_license_for_binaries, *agent_docker_service_fips_spec, *agent_docker_cloud_fips_spec, *docker_builder_spec, *agent_docker_fips_spec, *docker_fips_spec]
+        # An explicitly empty list: no component in the drop path goes into the image.
+        components: []
+
+    - os: linux
+      arch: arm64
+      types: [ docker ]
+      spec:
+        <<: [*elastic_license_for_binaries, *agent_docker_service_fips_spec, *agent_docker_cloud_fips_spec, *docker_builder_arm_spec, *agent_docker_fips_spec, *docker_fips_spec]
+        # An explicitly empty list: no component in the drop path goes into the image.
+        components: []
+
     ######## End FIPS Specs ########
 
   # Elastic Beat with Elastic License and binary taken from the x-pack dir.
@@ -1617,7 +1646,7 @@ specs:
         files:
           '{{.BeatName}}{{.BinaryExt}}':
             source: ./build/golang-crossbuild/{{.BeatName}}-{{.GOOS}}-{{.Platform.Arch}}{{.BinaryExt}}
-          <<: [*metricbeat_lightweight_module_core, *agent_otel_collector_binary_spec_core]
+          <<: [*metricbeat_lightweight_module_core, *agent_otel_collector_binary_spec_core, *agent_otel_collector_binary_spec_managed_integrations_core]
 
     - os: darwin
       types: [tgz]

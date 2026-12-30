@@ -17,7 +17,8 @@
 
 set -euo pipefail
 
-PRIVATE_REPO="docker.elastic.co/observability-ci/ecp-elastic-agent-service"
+# SERVICE_IMAGE_NAME selects the image: elastic-agent-service or elastic-agent-service-fips.
+PRIVATE_REPO="docker.elastic.co/observability-ci/ecp-${SERVICE_IMAGE_NAME:-elastic-agent-service}"
 REQUIRED_ARCHITECTURES=("amd64" "arm64")
 
 _SELF=$(dirname "$0")
