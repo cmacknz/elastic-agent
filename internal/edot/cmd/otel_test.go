@@ -12,12 +12,13 @@ import (
 
 	"github.com/elastic/beats/v7/libbeat/beat"
 
+	"github.com/elastic/elastic-agent/internal/edot/distribution"
 	"github.com/elastic/elastic-agent/internal/pkg/hostinfo"
 )
 
 func TestPrepareCollectorSettings(t *testing.T) {
 	t.Run("returns valid settings in supervised mode", func(t *testing.T) {
-		settings, err := prepareCollectorSettings([]string{"stdingob:"}, true, "info", nil)
+		settings, err := prepareCollectorSettings([]string{"stdingob:"}, true, "info", distribution.Distribution{})
 		require.NoError(t, err, "failed to prepare collector settings")
 		require.NotNil(t, settings, "settings should not be nil")
 		require.Contains(t, settings.otelSettings.ConfigProviderSettings.ResolverSettings.URIs, "stdingob:", "stdingob: not found in the URIs of ConfigProviderSettings")
@@ -25,7 +26,7 @@ func TestPrepareCollectorSettings(t *testing.T) {
 	})
 
 	t.Run("returns valid settings in standalone mode", func(t *testing.T) {
-		settings, err := prepareCollectorSettings([]string{"fake-config.yaml"}, false, "info", nil)
+		settings, err := prepareCollectorSettings([]string{"fake-config.yaml"}, false, "info", distribution.Distribution{})
 		require.NoError(t, err, "failed to prepare collector settings")
 		require.NotNil(t, settings, "settings should not be nil")
 		require.Contains(t, settings.otelSettings.ConfigProviderSettings.ResolverSettings.URIs, "fake-config.yaml", "fake-config.yaml not found in the URIS of ConfigProviderSettings")

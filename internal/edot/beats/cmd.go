@@ -2,7 +2,7 @@
 // or more contributor license agreements. Licensed under the Elastic License 2.0;
 // you may not use this file except in compliance with the Elastic License 2.0.
 
-//go:build !requirefips && !edr
+//go:build !requirefips
 
 package beats
 
@@ -17,13 +17,14 @@ import (
 	packetbeat "github.com/elastic/beats/v7/x-pack/packetbeat/cmd"
 )
 
-func AddCommands(cmd *cobra.Command) {
-	cmd.AddCommand(
+// Commands returns the hidden beat subcommands of the default distribution.
+func Commands() []*cobra.Command {
+	return []*cobra.Command{
 		prepareCommand(auditbeat.RootCmd),
 		prepareCommand(filebeat.Filebeat()),
 		prepareCommand(heartbeat.RootCmd),
 		prepareCommand(metricbeat.Initialize()),
 		prepareCommand(osquerybeat.RootCmd),
 		prepareCommand(packetbeat.RootCmd),
-	)
+	}
 }

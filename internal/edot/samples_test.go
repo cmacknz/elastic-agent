@@ -59,7 +59,7 @@ func TestManagedOTLPTBSSample(t *testing.T) {
 }
 
 func testSample(t *testing.T, configFile string) {
-	settings := edotOtelCol.NewSettings("test", []string{configFile}, edotOtelCol.WithComponents(components.Default()))
+	settings := edotOtelCol.NewSettings("test", []string{configFile}, edotOtelCol.WithDistribution(components.Distribution()))
 	settings.LoggingOptions = []zap.Option{zap.WrapCore(func(zapcore.Core) zapcore.Core {
 		// TODO: Replace with observer core. Right now, it results in a race condition.
 		return zapcore.NewNopCore()

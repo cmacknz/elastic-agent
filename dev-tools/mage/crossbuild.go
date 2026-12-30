@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -54,6 +55,17 @@ func WithTarget(target string) func(params *crossBuildParams) {
 	}
 }
 
+// WithEnv sets an environment variable in the golang-crossbuild container, for
+// the mage target that runs there.
+func WithEnv(key, value string) func(params *crossBuildParams) {
+	return func(params *crossBuildParams) {
+		if params.Env == nil {
+			params.Env = map[string]string{}
+		}
+		params.Env[key] = value
+	}
+}
+
 // InDir specifies the base directory to use when cross-building.
 func InDir(path ...string) func(params *crossBuildParams) {
 	return func(params *crossBuildParams) {
@@ -94,6 +106,7 @@ type crossBuildParams struct {
 	Serial        bool
 	InDir         string
 	ImageSelector ImageSelectorFunc
+	Env           map[string]string
 }
 
 // CrossBuild executes a given build target once for each target platform.
@@ -158,7 +171,7 @@ func CrossBuild(ctx context.Context, cfg *Settings, options ...CrossBuildOption)
 			}
 		}
 
-		builder := GolangCrossBuilder{Platform: buildPlatform.Name, Target: params.Target, InDir: params.InDir, ImageSelector: params.ImageSelector, Config: cfg}
+		builder := GolangCrossBuilder{Platform: buildPlatform.Name, Target: params.Target, InDir: params.InDir, ImageSelector: params.ImageSelector, Config: cfg, Env: params.Env}
 		if params.Serial {
 			if err := builder.Build(); err != nil {
 				return fmt.Errorf("failed cross-building target=%s for platform=%s: %w",
@@ -226,6 +239,7 @@ type GolangCrossBuilder struct {
 	InDir         string
 	ImageSelector ImageSelectorFunc
 	Config        *Settings
+	Env           map[string]string // Extra environment variables for the container.
 }
 
 // Build executes the build inside of Docker.
@@ -292,6 +306,9 @@ func (b GolangCrossBuilder) Build() error {
 	}
 	if cfg.Build.VersionQualified {
 		args = append(args, "--env", "VERSION_QUALIFIER="+cfg.Build.VersionQualifier)
+	}
+	for _, key := range slices.Sorted(maps.Keys(b.Env)) {
+		args = append(args, "--env", key+"="+b.Env[key])
 	}
 
 	// Mount the mod cache directory into the container

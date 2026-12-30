@@ -5,21 +5,10 @@
 package main
 
 import (
-	"fmt"
-	"os"
-
-	"github.com/elastic/elastic-agent/internal/edot/beats"
-	edotCmd "github.com/elastic/elastic-agent/internal/edot/cmd"
+	edotcmd "github.com/elastic/elastic-agent/internal/edot/cmd"
 	"github.com/elastic/elastic-agent/internal/edot/otelcol/components"
-	"github.com/elastic/elastic-agent/internal/pkg/cli"
 )
 
 func main() {
-	cmd := edotCmd.NewOtelCommandWithArgs(os.Args, cli.NewIOStreams(), components.Default())
-	beats.AddCommands(cmd)
-	err := cmd.Execute()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "%v\n", err)
-		os.Exit(1)
-	}
+	edotcmd.Main(components.Distribution())
 }

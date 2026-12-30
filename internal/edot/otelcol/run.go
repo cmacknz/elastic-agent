@@ -10,15 +10,10 @@ import (
 
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/confmap"
-	"go.opentelemetry.io/collector/confmap/provider/envprovider"
-	"go.opentelemetry.io/collector/confmap/provider/fileprovider"
-	"go.opentelemetry.io/collector/confmap/provider/httpprovider"
-	"go.opentelemetry.io/collector/confmap/provider/httpsprovider"
-	"go.opentelemetry.io/collector/confmap/provider/yamlprovider"
 
 	"go.opentelemetry.io/collector/otelcol"
 
-	"github.com/elastic/elastic-agent/internal/edot/otelcol/agentprovider"
+	"github.com/elastic/elastic-agent/internal/edot/distribution"
 )
 
 const buildDescription = "Elastic opentelemetry-collector distribution"
@@ -43,7 +38,7 @@ func Run(ctx context.Context, stop chan bool, settings *otelcol.CollectorSetting
 type options struct {
 	resolverConfigProviders    []confmap.ProviderFactory
 	resolverConverterFactories []confmap.ConverterFactory
-	componentsFn               func() (otelcol.Factories, error)
+	distribution               distribution.Distribution
 }
 
 type SettingOpt func(o *options)
@@ -60,13 +55,14 @@ func WithConfigConvertorFactory(converter confmap.ConverterFactory) SettingOpt {
 	}
 }
 
-// WithComponents sets the OTel component factory function. Callers must
-// provide one — the otelcol package no longer ships a built-in default so
-// that consumers (e.g. the manager unit-test binary) can avoid pulling in
-// the full set of EDOT receivers, processors, exporters, and extensions.
-func WithComponents(fn func() (otelcol.Factories, error)) SettingOpt {
+// WithDistribution sets the collector distribution, whose components and
+// config providers the collector uses. Callers must provide one: the otelcol
+// package has no built-in default, so that consumers (e.g. the manager
+// unit-test binary) can avoid pulling in the full set of EDOT receivers,
+// processors, exporters, and extensions.
+func WithDistribution(d distribution.Distribution) SettingOpt {
 	return func(o *options) {
-		o.componentsFn = fn
+		o.distribution = d
 	}
 }
 
@@ -82,13 +78,9 @@ func NewSettings(version string, configPaths []string, opts ...SettingOpt) *otel
 		opt(&o)
 	}
 
-	providerFactories := []confmap.ProviderFactory{
-		fileprovider.NewFactory(),
-		envprovider.NewFactory(),
-		yamlprovider.NewFactory(),
-		httpprovider.NewFactory(),
-		httpsprovider.NewFactory(),
-		agentprovider.NewFactory(),
+	var providerFactories []confmap.ProviderFactory
+	if o.distribution.ConfigProviders != nil {
+		providerFactories = o.distribution.ConfigProviders()
 	}
 	providerFactories = append(providerFactories, o.resolverConfigProviders...)
 	var converterFactories []confmap.ConverterFactory
@@ -103,7 +95,7 @@ func NewSettings(version string, configPaths []string, opts ...SettingOpt) *otel
 	}
 
 	return &otelcol.CollectorSettings{
-		Factories:              o.componentsFn,
+		Factories:              o.distribution.Components,
 		BuildInfo:              buildInfo,
 		ConfigProviderSettings: configProviderSettings,
 		// we're handling DisableGracefulShutdown via the cancelCtx being passed

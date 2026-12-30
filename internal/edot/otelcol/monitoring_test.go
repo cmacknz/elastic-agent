@@ -110,7 +110,7 @@ service:
 		template.Must(template.New("config").Parse(cfg)).Execute(&configBuffer, configParams),
 	)
 
-	settings := NewSettings("test", []string{"yaml:" + configBuffer.String()}, WithComponents(components.Default()))
+	settings := NewSettings("test", []string{"yaml:" + configBuffer.String()}, WithDistribution(components.Distribution()))
 
 	featuregate.GlobalRegistry().Set("telemetry.newPipelineTelemetry", true)
 	collector, err := otelcol.NewCollector(*settings)
@@ -275,7 +275,7 @@ service:
 		template.Must(template.New("config").Parse(cfg)).Execute(&configBuffer, configParams),
 	)
 
-	settings := NewSettings("test", []string{"yaml:" + configBuffer.String()}, WithComponents(components.Default()))
+	settings := NewSettings("test", []string{"yaml:" + configBuffer.String()}, WithDistribution(components.Distribution()))
 
 	featuregate.GlobalRegistry().Set("telemetry.newPipelineTelemetry", true)
 	collector, err := otelcol.NewCollector(*settings)

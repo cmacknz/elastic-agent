@@ -41,7 +41,7 @@ func TestStartCollector(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.configFile, func(t *testing.T) {
 			configFiles := getConfigFiles(tc.configFile)
-			settings := NewSettings("test", configFiles, WithComponents(components.Default()))
+			settings := NewSettings("test", configFiles, WithDistribution(components.Distribution()))
 
 			collector, err := otelcol.NewCollector(*settings)
 			require.NoError(t, err)

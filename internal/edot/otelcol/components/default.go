@@ -2,8 +2,6 @@
 // or more contributor license agreements. Licensed under the Elastic License 2.0;
 // you may not use this file except in compliance with the Elastic License 2.0.
 
-//go:build !edr
-
 // Package components hosts the default EDOT collector component registry. It
 // is intentionally split out of the otelcol package so that callers (such as
 // the manager unit-test binary) can wire up a smaller component set without
@@ -19,6 +17,8 @@ import (
 	"go.opentelemetry.io/collector/processor"
 	"go.opentelemetry.io/collector/receiver"
 
+	"github.com/elastic/elastic-agent/internal/edot/beats"
+	"github.com/elastic/elastic-agent/internal/edot/distribution"
 	"github.com/elastic/elastic-agent/internal/pkg/agent/application/paths"
 
 	// Receivers:
@@ -152,6 +152,17 @@ import (
 	internaltelemetry "github.com/elastic/elastic-agent/internal/edot/internaltelemetry"
 	elasticmonitoringreceiver "github.com/elastic/elastic-agent/internal/edot/receivers/elasticmonitoring"
 )
+
+// Distribution returns the default distribution of the elastic-otel-collector
+// binary: the full EDOT collector.
+func Distribution() distribution.Distribution {
+	return distribution.Distribution{
+		Name:            "default",
+		Components:      Default(),
+		ConfigProviders: distribution.StandardConfigProviders,
+		BeatCommands:    beats.Commands,
+	}
+}
 
 // Default returns the factory function for the full EDOT collector component
 // set. Pass extra extension factories to register them alongside the defaults.

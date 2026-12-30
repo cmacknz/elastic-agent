@@ -20,7 +20,7 @@ import (
 
 func TestStartCollectorFIPS(t *testing.T) {
 	configFiles := getConfigFiles("all-components-fips.yml")
-	settings := NewSettings("test", configFiles, WithComponents(components.Default()))
+	settings := NewSettings("test", configFiles, WithDistribution(components.Distribution()))
 
 	collector, err := otelcol.NewCollector(*settings)
 	require.NoError(t, err)

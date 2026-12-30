@@ -86,7 +86,7 @@ service:
       exporters: [elasticsearch]
 `, port, processorsBlock, esURL)
 
-	settings := NewSettings("test", []string{"yaml:" + cfg}, WithComponents(components.Default()))
+	settings := NewSettings("test", []string{"yaml:" + cfg}, WithDistribution(components.Distribution()))
 	collector, err := otelcol.NewCollector(*settings)
 	require.NoError(t, err)
 

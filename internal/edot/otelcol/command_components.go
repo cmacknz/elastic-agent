@@ -19,6 +19,7 @@ import (
 	"go.opentelemetry.io/collector/processor"
 	"go.opentelemetry.io/collector/receiver"
 
+	"github.com/elastic/elastic-agent/internal/edot/distribution"
 	"github.com/elastic/elastic-agent/internal/pkg/release"
 )
 
@@ -37,7 +38,7 @@ type componentsOutput struct {
 }
 
 func Components(cmd *cobra.Command, componentsFn func() (otelcol.Factories, error)) error {
-	set := NewSettings(release.Version(), []string{}, WithComponents(componentsFn))
+	set := NewSettings(release.Version(), []string{}, WithDistribution(distribution.Distribution{Components: componentsFn}))
 	factories, err := set.Factories()
 	if err != nil {
 		return fmt.Errorf("failed to initialize factories: %w", err)

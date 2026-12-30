@@ -54,7 +54,7 @@ func TestValidateCommand(t *testing.T) {
 
 	for _, tc := range tt {
 		t.Run(tc.Name, func(t *testing.T) {
-			err := validateOtelConfig(context.Background(), tc.ConfigPaths, components.Default())
+			err := validateOtelConfig(context.Background(), tc.ConfigPaths, components.Distribution())
 
 			if tc.ExpectingErr {
 				require.Error(t, err)
